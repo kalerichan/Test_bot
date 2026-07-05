@@ -16,11 +16,11 @@ if not TOKEN:
 
 # ================== ДАННЫЕ ТЕСТА ==================
 ANSWER_OPTIONS = [
-    ("Нет", 0),
-    ("Скорее, нет", 1),
-    ("Не уверена", 2),
-    ("Скорее, да", 3),
-    ("Да", 4)
+    ("Никогда", 0),
+    ("Редко", 1),
+    ("Иногда", 2),
+    ("Часто", 3),
+    ("Почти всегда", 4)
 ]
 
 QUESTIONS = [
@@ -69,13 +69,31 @@ RESULTS = [
      "Просто вы всё чаще выбираете себя осознанно.")
 ]
 
-WELCOME_TEXT = (
-    "🌸 Дорогая подписчица! 🌸\n\n"
-    "В честь нашего знакомства я подготовила для тебя особенный подарок — "
-    "тест «Вы живёте своей жизнью или по чужому сценарию?» 💖\n\n"
-    "Этот тест поможет тебе увидеть, насколько твои решения продиктованы твоими истинными желаниями, "
-    "а где ты всё ещё следуешь чужим ожиданиям.\n\n"
-    "Чтобы пройти тест, просто подпишись на мой канал и нажми кнопку «Я подписалась»! 🌹"
+# ================== ТЕКСТЫ ==================
+
+WELCOME_NOT_SUBSCRIBED = (
+    "🌸 Привет, дорогая!\n\n"
+    "Меня зовут Лера, я твой личный навигатор и автор канала о том, как перестать жить для других и начать выбирать себя 💖\n\n"
+    "Я подготовила для тебя тест «Вы живёте своей жизнью или по чужому сценарию?». Он поможет тебе заметить, где твои решения продиктованы твоими истинными желаниями, а где ты всё ещё следуешь чужим ожиданиям.\n\n"
+    "Чтобы пройти тест, **подпишись на мой канал** — там я делюсь инсайтами и анонсами. Это бесплатно и займёт 5 секунд 🌹\n\n"
+    "А ещё всех, кто дойдёт до конца теста, ждёт небольшой **подарок** 🎁 — ты узнаешь о нём сразу после завершения.\n\n"
+    "👇 Нажми «Подписаться», а затем «Я подписалась», чтобы начать!"
+)
+
+WELCOME_ALREADY_SUBSCRIBED = (
+    "🌸 Привет, дорогая!\n\n"
+    "Я так рада, что ты уже подписана на мой канал! Спасибо тебе за это 💖\n\n"
+    "Сейчас я предлагаю тебе пройти мой тест «Вы живёте своей жизнью или по чужому сценарию?». Он состоит из 20 вопросов, помогает увидеть, насколько ты следуешь своим желаниям, а где — чужим ожиданиям.\n\n"
+    "Отвечай честно — здесь нет правильных или неправильных ответов. Только твоя правда.\n\n"
+    "А всех, кто пройдёт тест до конца, ждёт приятный **подарок** 🎁 — ты узнаешь о нём после завершения.\n\n"
+    "Готова? Нажимай кнопку и начинай! 👑"
+)
+
+AFTER_SUBSCRIBE = (
+    "🌺 Я так рада видеть тебя в числе подписчиц! 💖\n\n"
+    "Добро пожаловать в мой канал — чувствуй себя здесь как дома. Здесь мы говорим о том, как возвращать себя в свою жизнь, как перестать быть удобной для всех и начать выбирать себя.\n\n"
+    "А теперь давай пройдём тест! Он покажет, где ты уже идёшь своим путём, а где всё ещё следуешь чужим сценариям.\n\n"
+    "Нажми кнопку ниже, чтобы начать 👇"
 )
 
 DIAGNOSTIC_TEXT = (
@@ -88,12 +106,22 @@ DIAGNOSTIC_TEXT = (
     "💎 На бесплатной диагностике мы разберём вашу ситуацию индивидуально и найдём точки, "
     "где вы перестали слышать себя и свои настоящие цели.\n\n"
     "В конце встречи вы получите понятную картину того, что происходит сейчас и какой шаг поможет вернуть ощущение своей жизни.\n\n"
-    "🔥 Нажимай на кнопку и пиши мне «ДИАГНОСТИКА», чтобы успеть занять последние окошки на бесплатную диагностику!"
+    "🎁 И, как и обещано, небольшой подарок ждёт тебя после прохождения теста — напиши мне «ПОДАРОК» и я отправлю его тебе! 💖"
 )
 
 # ================== ЛОГИРОВАНИЕ ==================
 logging.basicConfig(level=logging.INFO)
 logger = logging.getLogger(__name__)
+
+# ================== ПРОВЕРКА ПОДПИСКИ ==================
+async def is_subscribed(bot, user_id):
+    try:
+        chat_member = await bot.get_chat_member(chat_id=CHANNEL_ID, user_id=user_id)
+        status = chat_member.status
+        return status in ("member", "administrator", "creator")
+    except Exception as e:
+        logger.error(f"Ошибка проверки подписки: {e}")
+        return False
 
 # ================== ОБРАБОТЧИКИ ==================
 
@@ -105,44 +133,20 @@ async def start(update: Update, context: ContextTypes.DEFAULT_TYPE):
             [InlineKeyboardButton("✅ Я подписалась", callback_data="check_sub")]
         ]
         reply_markup = InlineKeyboardMarkup(keyboard)
-        await update.message.reply_text(WELCOME_TEXT, reply_markup=reply_markup)
+        await update.message.reply_text(WELCOME_NOT_SUBSCRIBED, reply_markup=reply_markup)
     else:
-        # Если уже подписана, можно сразу начать тест
-        await update.message.reply_text(
-            "🌸 Отлично! Ты уже подписана на канал. Давай пройдём тест! 💖\n\n"
-            "Этот тест призван диагностировать степень твоей ориентации на желания, "
-            "ожидания и сценарии других людей. Все результаты тестирования не являются диагнозом "
-            "и носят информационный характер.\n\n"
-            "Для верного и глубокого результата отвечай честно. 💕"
-        )
-        context.user_data["current_question"] = 0
-        context.user_data["score"] = 0
-        await send_question(update, context)
-
-async def is_subscribed(bot, user_id):
-    try:
-        chat_member = await bot.get_chat_member(chat_id=CHANNEL_ID, user_id=user_id)
-        status = chat_member.status
-        return status in ("member", "administrator", "creator")
-    except Exception as e:
-        logger.error(f"Ошибка проверки подписки: {e}")
-        return False
+        keyboard = [[InlineKeyboardButton("👑 Пройти тест", callback_data="start_test")]]
+        reply_markup = InlineKeyboardMarkup(keyboard)
+        await update.message.reply_text(WELCOME_ALREADY_SUBSCRIBED, reply_markup=reply_markup)
 
 async def check_subscription(update: Update, context: ContextTypes.DEFAULT_TYPE):
     query = update.callback_query
     await query.answer()
     user_id = update.effective_user.id
     if await is_subscribed(context.bot, user_id):
-        await query.edit_message_text(
-            "🌹 Отлично! Спасибо за подписку! А теперь давай пройдём тест.\n\n"
-            "Этот тест призван диагностировать степень твоей ориентации на желания, "
-            "ожидания и сценарии других людей. Все результаты тестирования не являются диагнозом "
-            "и носят информационный характер.\n\n"
-            "Для верного и глубокого результата отвечай честно. 💕"
-        )
-        context.user_data["current_question"] = 0
-        context.user_data["score"] = 0
-        await send_question(update, context)
+        keyboard = [[InlineKeyboardButton("👑 Пройти тест", callback_data="start_test")]]
+        reply_markup = InlineKeyboardMarkup(keyboard)
+        await query.edit_message_text(AFTER_SUBSCRIBE, reply_markup=reply_markup)
     else:
         keyboard = [
             [InlineKeyboardButton("📢 Подписаться на канал", url=f"https://t.me/{CHANNEL_ID.replace('@', '')}")],
@@ -150,9 +154,16 @@ async def check_subscription(update: Update, context: ContextTypes.DEFAULT_TYPE)
         ]
         reply_markup = InlineKeyboardMarkup(keyboard)
         await query.edit_message_text(
-            "💔 Ты ещё не подписана на канал. Подпишись, чтобы получить доступ к тесту! 🌸",
+            "💔 Ты ещё не подписалась на канал. Подпишись, чтобы получить доступ к тесту! 🌸",
             reply_markup=reply_markup
         )
+
+async def start_test(update: Update, context: ContextTypes.DEFAULT_TYPE):
+    query = update.callback_query
+    await query.answer()
+    context.user_data["current_question"] = 0
+    context.user_data["score"] = 0
+    await send_question(update, context)
 
 async def send_question(update: Update, context: ContextTypes.DEFAULT_TYPE):
     user_data = context.user_data
@@ -180,24 +191,29 @@ async def send_question(update: Update, context: ContextTypes.DEFAULT_TYPE):
 async def answer_handler(update: Update, context: ContextTypes.DEFAULT_TYPE):
     query = update.callback_query
     await query.answer()
-    if query.data == "check_sub":
+    data = query.data
+
+    if data == "check_sub":
         await check_subscription(update, context)
         return
-    if query.data.startswith("ans_"):
+    if data == "start_test":
+        await start_test(update, context)
+        return
+    if data.startswith("ans_"):
         user_data = context.user_data
         if "current_question" not in user_data:
             await query.edit_message_text("📌 Похоже, тест не начат. Нажми /start, чтобы начать заново.")
             return
         try:
-            answer_index = int(query.data.split("_")[1])
+            answer_index = int(data.split("_")[1])
             selected_label, points = ANSWER_OPTIONS[answer_index]
             user_data["score"] = user_data.get("score", 0) + points
             user_data["current_question"] += 1
             # Показываем фидбек
             await query.edit_message_text(f"✅ Вы выбрали: {selected_label} (+{points} баллов)")
-            # Отправляем следующий вопрос или завершаем
+            # Отправляем следующий вопрос
             await send_question(update, context)
-            # Удаляем фидбек через 1 секунду
+            # Ждём 1 секунду и удаляем фидбек
             await asyncio.sleep(1)
             try:
                 await context.bot.delete_message(
@@ -222,23 +238,27 @@ async def finish_quiz(update: Update, context: ContextTypes.DEFAULT_TYPE):
             break
     if result_title is None:
         result_title = "Результат не определён"
-        result_description = "Пожалуйста, пройдите тест ещё раз."
+        result_description = "Пожалуйста, пройди тест ещё раз."
 
     result_message = (
         f"🏁 Тест завершён!\n\n"
-        f"Ваш общий балл: {total_score}\n"
+        f"Твой общий балл: {total_score}\n"
         f"📌 {result_title}\n\n"
         f"{result_description}"
     )
     keyboard = [[InlineKeyboardButton("💎 Записаться на диагностику", url=DIAGNOSTIC_LINK)]]
     reply_markup = InlineKeyboardMarkup(keyboard)
+
     if update.callback_query:
         await update.callback_query.message.reply_text(result_message)
+        # Пауза 5 секунд перед диагностикой
+        await asyncio.sleep(5)
         await update.callback_query.message.reply_text(DIAGNOSTIC_TEXT, reply_markup=reply_markup)
     else:
         await update.message.reply_text(result_message)
+        await asyncio.sleep(5)
         await update.message.reply_text(DIAGNOSTIC_TEXT, reply_markup=reply_markup)
-    # Очищаем данные пользователя
+
     context.user_data.clear()
 
 # ================== MAIN ==================
